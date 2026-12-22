@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statement Sense - read a card statement without reading every line</title>
+<meta name="description" content="Drop in a bank or card statement CSV and get the charges worth a second look: duplicates, subscriptions that went up, amounts outside your own pattern. Runs entirely in the browser.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="wrap title-row">
+    <h1>Statement Sense</h1>
+    <span class="tagline">Drop in a statement. Get the charges worth a second look, each with the reason.</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+    <section class="panel" aria-labelledby="input-heading">
+      <h2 id="input-heading">The statement</h2>
+      <p class="hint">A CSV from your bank or card, exported for any period. It is read in this tab and never uploaded. Nothing is stored.</p>
+
+      <label class="drop" for="file">
+        <input type="file" id="file" accept=".csv,text/csv,text/plain">
+        <strong>Choose a CSV file</strong>
+        <span>or paste the rows below</span>
+      </label>
+
+      <label for="csv" class="sr-only">Statement rows</label>
+      <textarea id="csv" spellcheck="false" placeholder="date,description,amount&#10;2026-12-01,Coffee,-4.50&#10;2026-12-02,Swiggy,-320"></textarea>
+
+      <div class="buttons">
+        <button class="primary" id="read" type="button">Read the statement</button>
+        <button id="sample" type="button">Load a sample statement</button>
+        <button id="clear" type="button">Clear</button>
+        <span class="count" id="count"></span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="result-heading">
+      <h2 id="result-heading">What it found</h2>
+      <div id="result" aria-live="polite">
+        <p class="empty">Nothing read yet. Add a statement and press <strong>Read the statement</strong>.</p>
+      </div>
+      <p class="caveat">This reads the file you give it and nothing else. It cannot know which charges are yours, whether a merchant is honest, or what your bank has already refunded. Every finding shows the rows it came from, so you can check it against the statement yourself.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">No account, no server, no network calls. Three small modules and a page of HTML.</div>
+</footer>
+
+<script src="core/parse.js"></script>
+<script src="core/detect.js"></script>
+<script src="core/summary.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
