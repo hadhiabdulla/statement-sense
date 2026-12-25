@@ -83,7 +83,29 @@
     return findings;
   }
 
-  // A merchant charged roughly monthly, three or more times, is a subscription.
+  // Cadence ranges, in days. Weekly, monthly and yearly cover the three shapes
+  // that appear on a statement often enough to be worth a rule.
+  var CADENCES = [
+    { key: 'weekly', label: 'weekly', min: 6, max: 8, perMonth: 30 / 7 },
+    { key: 'monthly', label: 'monthly', min: 25, max: 35, perMonth: 1 },
+    { key: 'yearly', label: 'yearly', min: 350, max: 380, perMonth: 1 / 12 }
+  ];
+
+  function cadenceFor(gaps) {
+    if (!gaps.length) return null;
+    var best = null;
+    for (var i = 0; i < CADENCES.length; i++) {
+      var c = CADENCES[i];
+      var matches = gaps.filter(function (g) { return g >= c.min && g <= c.max; }).length;
+      if (matches >= 2 && matches >= gaps.length * 0.8 && (!best || matches > best.matches)) {
+        best = { cadence: c, matches: matches };
+      }
+    }
+    return best ? best.cadence : null;
+  }
+
+  // A merchant charged on a regular cadence, three or more times, is a
+  // subscription. The cadence is worked out from the gaps, not assumed.
   function detectRecurring(transactions) {
     var groups = groupByMerchant(transactions);
     var findings = [];
@@ -92,18 +114,19 @@
       if (charges.length < 3) return;
       var gaps = [];
       for (var i = 1; i < charges.length; i++) gaps.push(dayGap(charges[i - 1].date, charges[i].date));
-      var monthly = gaps.filter(function (g) { return g >= 25 && g <= 35; }).length;
-      if (monthly < gaps.length - 0 || monthly < 2) return;
+      var cadence = cadenceFor(gaps);
+      if (!cadence) return;
       var amounts = charges.map(function (c) { return c.spend; });
       var first = amounts[0];
       var last = amounts[amounts.length - 1];
       var total = amounts.reduce(function (s, v) { return s + v; }, 0);
       var raised = last > first * 1.05 && last - first >= 0.5;
+      var perMonth = last * cadence.perMonth;
       if (!raised) findings.push({
         id: 'recurring-charge',
-        title: 'Recurring charge: ' + charges[0].description.slice(0, 40),
+        title: 'Recurring ' + cadence.label + ' charge: ' + charges[0].description.slice(0, 40),
         severity: 'low',
-        why: charges.length + ' charges at roughly monthly intervals, ' + money(total) + ' in total, most recently ' + money(last) + ' on ' + charges[charges.length - 1].date + '. Subscriptions are easy to forget and hard to cancel once the card has changed.',
+        why: charges.length + ' charges at roughly ' + cadence.label + ' intervals, ' + money(total) + ' in total, most recently ' + money(last) + ' on ' + charges[charges.length - 1].date + '. That is about ' + money(perMonth) + ' a month. Subscriptions are easy to forget and hard to cancel once the card has changed.',
         evidence: charges.map(function (c) { return c.date + '  ' + c.description + '  ' + money(c.spend); }),
         amount: last,
         date: charges[charges.length - 1].date
@@ -113,12 +136,43 @@
           id: 'price-increase',
           title: 'Subscription price went up: ' + charges[0].description.slice(0, 40),
           severity: 'medium',
-          why: 'The same recurring charge rose from ' + money(first) + ' to ' + money(last) + ', about ' + Math.round((last / first - 1) * 100) + '% more. Introductory pricing ending is the usual cause, and it is worth knowing what you are paying now.',
+          why: 'The same ' + cadence.label + ' recurring charge rose from ' + money(first) + ' to ' + money(last) + ', about ' + Math.round((last / first - 1) * 100) + '% more. Introductory pricing ending is the usual cause, and it is worth knowing what you are paying now.',
           evidence: charges.map(function (c) { return c.date + '  ' + c.description + '  ' + money(c.spend); }),
           amount: last - first,
           date: charges[charges.length - 1].date
         });
       }
+    });
+    return findings;
+  }
+
+  // A credit from a merchant you also paid, with no charge of a similar size in
+  // the previous 45 days, is either a refund for something older or a credit
+  // you cannot account for from this statement.
+  function detectUnmatchedCredit(transactions) {
+    var groups = groupByMerchant(transactions);
+    var findings = [];
+    var totalSpend = transactions.reduce(function (s, t) { return s + t.spend; }, 0);
+    transactions.forEach(function (t) {
+      if (t.credit <= 0 || !t.merchant) return;
+      var charges = (groups[t.merchant] || []).filter(function (c) { return c.spend > 0; });
+      if (!charges.length) return;
+      var matched = charges.some(function (c) {
+        if (c.date > t.date) return false;
+        if (dayGap(c.date, t.date) > 45) return false;
+        return c.spend >= t.credit * 0.95 && c.spend <= t.credit * 1.05;
+      });
+      if (matched) return;
+      var big = totalSpend > 0 && t.credit >= totalSpend * 0.02;
+      findings.push({
+        id: 'unmatched-credit',
+        title: 'Credit with no matching charge: ' + t.description.slice(0, 40),
+        severity: big ? 'medium' : 'low',
+        why: money(t.credit) + ' came back on ' + t.date + ' from a merchant you also paid, but no charge of that size at that merchant appears in the 45 days before it. It may be a refund for an older purchase, or a reversal of something not on this statement. Worth checking that it is the refund you were expecting.',
+        evidence: [t.date + '  ' + t.description + '  +' + money(t.credit)],
+        amount: t.credit,
+        date: t.date
+      });
     });
     return findings;
   }
@@ -211,7 +265,7 @@
 
   function run(transactions) {
     var list = [];
-    var checks = [detectDuplicates, detectRecurring, detectOutliers, detectOneOffLarge, detectUnreadable];
+    var checks = [detectDuplicates, detectRecurring, detectOutliers, detectOneOffLarge, detectUnmatchedCredit, detectUnreadable];
     checks.forEach(function (check) {
       try {
         list = list.concat(check(transactions) || []);
@@ -244,6 +298,9 @@
     detectDuplicates: detectDuplicates,
     detectRecurring: detectRecurring,
     detectOutliers: detectOutliers,
-    detectOneOffLarge: detectOneOffLarge
+    detectOneOffLarge: detectOneOffLarge,
+    detectUnmatchedCredit: detectUnmatchedCredit,
+    cadenceFor: cadenceFor,
+    CADENCES: CADENCES
   };
 });
