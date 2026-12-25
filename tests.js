@@ -194,6 +194,52 @@ ok('findings sorted with strong first', (function () {
   return mixed.length > 1 && mixed[0].severity === 'high';
 })());
 
+// --- cadence and unmatched credits (added Dec 2026) --------------------
+
+var weekly = [
+  txn('2026-11-02', 'Milk Delivery', -60),
+  txn('2026-11-09', 'Milk Delivery', -60),
+  txn('2026-11-16', 'Milk Delivery', -60),
+  txn('2026-11-23', 'Milk Delivery', -60)
+];
+var weeklyFindings = detect.run(weekly);
+ok('weekly charges detected as recurring', has(weeklyFindings, 'recurring-charge'));
+ok('weekly cadence named in the title', weeklyFindings.some(function (f) { return f.id === 'recurring-charge' && /weekly/.test(f.title); }));
+
+var yearly = [
+  txn('2024-03-01', 'Domain Renewal', -900),
+  txn('2025-03-02', 'Domain Renewal', -900),
+  txn('2026-03-01', 'Domain Renewal', -900)
+];
+ok('yearly charges detected as recurring', detect.run(yearly).some(function (f) { return f.id === 'recurring-charge' && /yearly/.test(f.title); }));
+
+eq('cadence for monthly gaps', detect.cadenceFor([30, 31]).key, 'monthly');
+eq('cadence for weekly gaps', detect.cadenceFor([7, 7, 8]).key, 'weekly');
+eq('no cadence for mixed gaps', detect.cadenceFor([3, 40]), null);
+eq('no cadence for one gap', detect.cadenceFor([7]), null);
+
+var refundMatched = [
+  txn('2026-11-10', 'Amazon India', -1299),
+  txn('2026-11-20', 'Amazon India', 1299)
+];
+ok('credit matching an earlier charge is not flagged', !has(detect.run(refundMatched), 'unmatched-credit'));
+
+var refundUnmatched = [
+  txn('2026-10-01', 'Amazon India', -1299),
+  txn('2026-12-20', 'Amazon India', 1299)
+];
+ok('credit with no nearby matching charge is flagged', has(detect.run(refundUnmatched), 'unmatched-credit'));
+
+var salaryOnly = [txn('2026-12-01', 'Salary December', 50000)];
+ok('a credit from a merchant you never paid is not flagged', !has(detect.run(salaryOnly), 'unmatched-credit'));
+
+var bigRefund = [
+  txn('2026-11-01', 'Croma Electronics', -5000),
+  txn('2026-12-01', 'Croma Electronics', 4000)
+];
+var bigFinding = detect.run(bigRefund).filter(function (f) { return f.id === 'unmatched-credit'; })[0];
+eq('a large unmatched credit is medium severity', bigFinding ? bigFinding.severity : 'missing', 'medium');
+
 // --- summary -----------------------------------------------------------
 
 var sum = summary.summarise([

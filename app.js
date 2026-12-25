@@ -27,6 +27,7 @@
     '2026-10-19,Big Bazaar,-790.00',
     '2026-10-25,UBER INDIA,-187.00',
     '2026-11-02,Amazon India,-349.00',
+    '2026-11-02,Myntra,-1899.00',
     '2026-11-05,Spotify India,-149.00',
     '2026-11-07,Big Bazaar,-810.00',
     '2026-11-12,SWIGGY BANGALORE,-455.00',
@@ -34,9 +35,13 @@
     '2026-11-21,Amazon India,349.00',
     '2026-11-24,UBER INDIA,-212.00',
     '2026-11-27,Big Bazaar,-8600.00',
+    '2026-12-04,Milk Delivery,-60.00',
     '2026-12-02,SWIGGY BANGALORE,-398.00',
     '2026-12-05,Spotify India,-149.00',
-    '2026-12-09,UBER INDIA,-240.00'
+    '2026-12-09,UBER INDIA,-240.00',
+    '2026-12-11,Milk Delivery,-60.00',
+    '2026-12-12,Myntra,1499.00',
+    '2026-12-18,Milk Delivery,-60.00'
   ].join('\n');
 
   function escapeHtml(text) {

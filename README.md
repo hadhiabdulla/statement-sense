@@ -13,10 +13,11 @@ A statement is a list of everything that happened, and almost nobody reads it. T
 | Check | What it catches |
 | --- | --- |
 | Duplicate charge | Same merchant, same amount, within three days |
-| Subscription price rise | A merchant charged roughly monthly three or more times whose latest charge is more than 5% above the first |
-| Recurring charge | The same monthly pattern where the price has not moved, listed so you can see what is still running |
+| Subscription price rise | A merchant charged on a weekly, monthly or yearly cadence three or more times whose latest charge is more than 5% above the first |
+| Recurring charge | A weekly, monthly or yearly pattern where the price has not moved, listed with its monthly cost so you can see what is still running |
 | Amount outlier | A charge well outside that merchant's own history, using the median and median absolute deviation |
 | One-off large charge | A merchant that appears exactly once, for more than twice the 90th percentile of your spending |
+| Unmatched credit | Money back from a merchant you also paid, with no charge of a similar size in the 45 days before it |
 | Unreadable rows | Rows with no date or no description, counted in the totals but left out of the timing checks |
 
 Nothing here decides that a charge is fraud. A duplicate is often a genuine second purchase; a large charge is often a real purchase. The tool's job is to put the four or five rows worth looking at in front of you, with the reason attached, and to say plainly what it cannot know.
@@ -44,7 +45,7 @@ To see it with a sample statement without exporting anything, open `index.html?s
 node tests.js
 ```
 
-77 assertions across the reader, the detectors and the summary: CSV quoting and escaped quotes, CRLF, header detection, headerless column inference, amount formats, date formats and the day-first decision, merchant normalisation, debit/credit columns, the duplicate window boundary, subscription cadence, price-rise threshold, outlier thresholds, the one-off rule, malformed rows, finding order and the totals.
+88 assertions across the reader, the detectors and the summary: CSV quoting and escaped quotes, CRLF, header detection, headerless column inference, amount formats, date formats and the day-first decision, merchant normalisation, debit/credit columns, the duplicate window boundary, subscription cadence, price-rise threshold, outlier thresholds, the one-off rule, malformed rows, finding order and the totals.
 
 The tests are automated checks of the code's own behaviour on synthetic statements. They are not user testing, and no one has used this on a real statement yet.
 
