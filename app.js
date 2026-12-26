@@ -14,6 +14,9 @@
 
   var SAMPLE = [
     'date,description,amount',
+    '2023-12-20,Namecheap,-1299.00',
+    '2024-12-20,Namecheap,-1299.00',
+    '2025-12-20,Namecheap,-1299.00',
     '2026-09-04,SWIGGY BANGALORE,-412.00',
     '2026-09-05,Spotify India,-119.00',
     '2026-09-09,Big Bazaar,-780.00',
